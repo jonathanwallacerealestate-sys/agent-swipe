@@ -1,10 +1,11 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import agents from './data/agents.json';
 import EntryScreen from './components/EntryScreen';
 import PreQualifier from './components/PreQualifier';
 import SwipeDeck from './components/SwipeDeck';
 import MatchScreen from './components/MatchScreen';
 import LeadCaptureForm from './components/LeadCaptureForm';
+import { captureAdClickIds, trackFunnelStep } from './lib/analytics';
 
 const SCREENS = {
   ENTRY: 'entry',
@@ -20,6 +21,16 @@ export default function App() {
   const [filters, setFilters] = useState({ intent: '', area: '' });
   const [shortlist, setShortlist] = useState([]);
   const [selectedAgent, setSelectedAgent] = useState(null);
+
+  // Capture gclid/fbclid/UTM params on first load (Faris does this on every page)
+  useEffect(() => {
+    captureAdClickIds();
+  }, []);
+
+  // Track funnel steps for analytics
+  useEffect(() => {
+    trackFunnelStep(screen);
+  }, [screen]);
 
   // Filter agents based on pre-qualifier answers
   const getFilteredAgents = useCallback(() => {

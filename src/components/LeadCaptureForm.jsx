@@ -10,9 +10,23 @@ export default function LeadCaptureForm({ agent, intent, area, isGhostAgent, onS
     email: '',
     preferredContact: 'email',
     message: '',
+    caslConsent: false,
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  // Capture ad click IDs from URL (gclid for Google Ads, fbclid for Meta)
+  const getAdClickIds = () => {
+    if (typeof window === 'undefined') return {};
+    const params = new URLSearchParams(window.location.search);
+    return {
+      gclid: params.get('gclid') || sessionStorage.getItem('jw_gclid') || '',
+      fbclid: params.get('fbclid') || sessionStorage.getItem('jw_fbclid') || '',
+      utm_source: params.get('utm_source') || sessionStorage.getItem('jw_utm_source') || '',
+      utm_medium: params.get('utm_medium') || sessionStorage.getItem('jw_utm_medium') || '',
+      utm_campaign: params.get('utm_campaign') || sessionStorage.getItem('jw_utm_campaign') || '',
+    };
+  };
 
   const update = (field) => (e) => setForm(prev => ({ ...prev, [field]: e.target.value }));
 
@@ -23,8 +37,11 @@ export default function LeadCaptureForm({ agent, intent, area, isGhostAgent, onS
     // Basic validation
     if (!form.name.trim()) return setError('Please enter your name.');
     if (!form.email.trim() && !form.phone.trim()) return setError('Please provide an email or phone number.');
+    if (!form.caslConsent) return setError('Please provide consent to be contacted.');
 
     setSubmitting(true);
+
+    const adIds = getAdClickIds();
 
     const payload = {
       leadName: form.name.trim(),
@@ -37,6 +54,9 @@ export default function LeadCaptureForm({ agent, intent, area, isGhostAgent, onS
       intent: intent || 'unknown',
       area: area || 'Not specified',
       isGhostAgent: isGhostAgent,
+      caslConsent: true,
+      caslConsentTimestamp: new Date().toISOString(),
+      ...adIds,
     };
 
     const result = await submitLead(payload);
@@ -155,6 +175,21 @@ export default function LeadCaptureForm({ agent, intent, area, isGhostAgent, onS
             />
           </div>
         </div>
+
+        {/* CASL Consent (required in Canada) */}
+        <label className="flex items-start gap-3 mb-6 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={form.caslConsent}
+            onChange={(e) => setForm(prev => ({ ...prev, caslConsent: e.target.checked }))}
+            className="mt-1 w-5 h-5 rounded border-cream-dark text-gold focus:ring-gold/20 flex-shrink-0"
+          />
+          <span className="text-xs text-slate leading-relaxed">
+            I consent to receive electronic messages from Official Realty Group / Jonathan Wallace Real Estate
+            including property updates, market insights, and promotional communications.
+            I understand I can unsubscribe at any time. *
+          </span>
+        </label>
 
         {error && (
           <p className="text-red-600 text-sm mb-4 text-center">{error}</p>

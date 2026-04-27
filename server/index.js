@@ -59,9 +59,12 @@ app.post('/api/lead', async (req, res) => {
             phones: lead.leadPhone ? [{ value: lead.leadPhone }] : [],
             tags: buildFubTags(lead),
             assignedTo: process.env.FUB_DEFAULT_AGENT_ID || undefined,
+            // Ad attribution (gclid/fbclid from Faris playbook)
+            ...(lead.gclid && { customGclid: lead.gclid }),
+            ...(lead.fbclid && { customFbclid: lead.fbclid }),
           },
           source: 'Agent Swipe',
-          message: lead.message || '',
+          message: buildFubMessage(lead),
           type: lead.intent === 'sell' ? 'Seller' : 'Buyer',
         };
 
@@ -115,15 +118,39 @@ app.post('/api/lead', async (req, res) => {
 });
 
 function buildFubTags(lead) {
-  const tags = ['Website Match Quiz'];
+  const tags = ['Website Match Quiz', 'CASL Consent'];
 
   if (lead.intent) tags.push(lead.intent === 'buy' ? 'Buyer' : lead.intent === 'sell' ? 'Seller' : 'Buyer/Seller');
   if (lead.area) tags.push(`Area: ${lead.area}`);
   if (lead.isGhostAgent && lead.selectedAgentName) {
     tags.push(`Matched: ${lead.selectedAgentName}`);
   }
+  // Ad attribution tags for filtering in FUB
+  if (lead.gclid) tags.push('Google Ads');
+  if (lead.fbclid) tags.push('Meta Ads');
+  if (lead.utm_source) tags.push(`Source: ${lead.utm_source}`);
 
   return tags;
+}
+
+function buildFubMessage(lead) {
+  let msg = lead.message || '';
+
+  // Append attribution data so it's visible in FUB notes
+  const attribution = [];
+  if (lead.selectedAgentName) attribution.push(`Matched agent: ${lead.selectedAgentName}`);
+  if (lead.area) attribution.push(`Area: ${lead.area}`);
+  if (lead.preferredContact) attribution.push(`Preferred contact: ${lead.preferredContact}`);
+  if (lead.gclid) attribution.push(`Google Ads click: ${lead.gclid}`);
+  if (lead.fbclid) attribution.push(`Meta click: ${lead.fbclid}`);
+  if (lead.utm_campaign) attribution.push(`Campaign: ${lead.utm_campaign}`);
+  if (lead.caslConsentTimestamp) attribution.push(`CASL consent: ${lead.caslConsentTimestamp}`);
+
+  if (attribution.length > 0) {
+    msg += (msg ? '\n\n' : '') + '--- Attribution ---\n' + attribution.join('\n');
+  }
+
+  return msg;
 }
 
 app.listen(PORT, () => {
